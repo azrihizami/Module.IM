@@ -106,6 +106,13 @@
     },
     course: function (id) { return rpc("my_course", { p_course: id }); },
     claim: function (id) { return rpc("claim_certificate", { p_course: id }); },
+    // ---- classes (the class-only course)
+    myClass: function (course) { return rpc("my_class", { p_course: course }); },
+    joinClass: function (course, code, no) { return rpc("join_class", { p_course: course, p_code: code, p_student_no: no }); },
+    isLecturer: function () { return rpc("is_lecturer"); },
+    myClasses: function (course) { return rpc("my_classes", { p_course: course }); },
+    createClass: function (course, name) { return rpc("create_class", { p_course: course, p_name: name }); },
+    classReport: function (id) { return rpc("class_report", { p_class: id }); },
     check: function (code) { return rpc("check_certificate", { p_code: code }); }
   };
 })();
