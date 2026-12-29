@@ -14,7 +14,8 @@
   }
   var next = (new URLSearchParams(location.search).get("next") || "").replace(/[^\w\/.\-]/g, "");
   if (next && next.charAt(0) !== "/") next = "";
-  // one course at a time: the one the learner came from (?course= or the lecture in ?next=), else the last one viewed
+  // one course only: the one the learner came from (?course= or the lecture in ?next=), with no sign of the others. From the
+  // general Sign in button: the course they have started; the tabs show only if they started more than one, or none yet.
   var CS = A.courses || [], LAST = "mk-account-course";
   function find(id) { return CS.filter(function (C) { return C.id === id; })[0]; }
   function last(v) { try { if (v === undefined) return localStorage.getItem(LAST); localStorage.setItem(LAST, v); } catch (e) { return null; } }
@@ -26,6 +27,7 @@
   }
   Array.prototype.forEach.call(document.querySelectorAll(".acc-tab"), function (b) { b.addEventListener("click", function () { pick(b.getAttribute("data-course")); }); });
   pick((came || find(last()) || CS[0] || {}).id);
+  $(".acc-tabs").hidden = !!came;
   if (came) Array.prototype.forEach.call(document.querySelectorAll(".acc-names"), function (n) { n.textContent = came.name; });
   var q = [came ? "course=" + came.id : "", next ? "next=" + encodeURIComponent(next) : ""].filter(Boolean).join("&");
   var back = location.origin + location.pathname + (q ? "?" + q : "");
@@ -126,10 +128,16 @@
     $("#acc-email").textContent = (MK.state.user && MK.state.user.email) || "";
     var nb = $("#acc-next"); nb.hidden = !next; if (next) nb.querySelector("a").href = next;
     show("#acc-in");
-    (A.courses || []).forEach(function (C) {
-      var root = document.querySelector('.acc-course[data-course="' + C.id + '"]'); if (!root) return;
-      MK.course(C.id).then(function (d) { renderCourse(d, root, C); })
+    var shown = came ? [came] : CS, started = [];
+    if (!came) $(".acc-tabs").hidden = true;
+    Promise.all(shown.map(function (C) {
+      var root = document.querySelector('.acc-course[data-course="' + C.id + '"]'); if (!root) return null;
+      return MK.course(C.id).then(function (d) { renderCourse(d, root, C); if (d.certificate || (d.lectures || []).some(function (l) { return l.answered; })) started.push(C.id); })
         .catch(function (er) { root.querySelector(".acc-lectures").textContent = er.message; });
+    })).then(function () {
+      if (came) return;
+      $(".acc-tabs").hidden = started.length === 1;
+      if (started.length && started.indexOf(last()) < 0) pick(started[0]);
     });
   }
   $("#f-profile").addEventListener("submit", function (e) {
