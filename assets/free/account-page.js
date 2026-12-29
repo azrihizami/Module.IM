@@ -14,7 +14,21 @@
   }
   var next = (new URLSearchParams(location.search).get("next") || "").replace(/[^\w\/.\-]/g, "");
   if (next && next.charAt(0) !== "/") next = "";
-  var back = location.origin + location.pathname + (next ? "?next=" + encodeURIComponent(next) : "");
+  // one course at a time: the one the learner came from (?course= or the lecture in ?next=), else the last one viewed
+  var CS = A.courses || [], LAST = "mk-account-course";
+  function find(id) { return CS.filter(function (C) { return C.id === id; })[0]; }
+  function last(v) { try { if (v === undefined) return localStorage.getItem(LAST); localStorage.setItem(LAST, v); } catch (e) { return null; } }
+  var came = find(new URLSearchParams(location.search).get("course")) || CS.filter(function (C) { return next && next.indexOf("/" + C.path) === 0; })[0];
+  function pick(id) {
+    var C = find(id); if (!C) return; last(id);
+    Array.prototype.forEach.call(document.querySelectorAll(".acc-course"), function (n) { n.hidden = n.getAttribute("data-course") !== id; });
+    Array.prototype.forEach.call(document.querySelectorAll(".acc-tab"), function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-course") === id ? "true" : "false"); });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll(".acc-tab"), function (b) { b.addEventListener("click", function () { pick(b.getAttribute("data-course")); }); });
+  pick((came || find(last()) || CS[0] || {}).id);
+  if (came) Array.prototype.forEach.call(document.querySelectorAll(".acc-names"), function (n) { n.textContent = came.name; });
+  var q = [came ? "course=" + came.id : "", next ? "next=" + encodeURIComponent(next) : ""].filter(Boolean).join("&");
+  var back = location.origin + location.pathname + (q ? "?" + q : "");
   var email = "";
 
   if (!MK || !MK.configured) { show("#acc-off"); return; }
