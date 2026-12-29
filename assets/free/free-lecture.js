@@ -1,8 +1,7 @@
 /* Motoreka free lecture page: the video with its quiz stops, chapters and captions.
    Reads window.FREE_LEC (written by web/build_free_account.py from mfg_content.py, without the answers).
    Signed in: answers are graded by the server (MK.submit), progress is saved to the account.
-   quiz_at_end: the video runs without stops and the questions come one after another when it ends (the class course).
-   class_only: answers count only after joining a class on the page L.home.
+   quiz_at_end: the video runs without stops and the questions come one after another when it ends (MTM-02 Induction).
    Not signed in: the video plays; at each stop the question is shown with an invitation to the free account. */
 (function () {
   "use strict";
@@ -13,7 +12,7 @@
   var box = root.querySelector(".lvid"), bar = root.querySelector(".lbar"), cap = root.querySelector(".lcap"),
       chap = root.querySelector(".lchap"), end = root.querySelector(".lend"), who = root.querySelector(".fwho");
   var cues = L.cues.slice().sort(function (a, b) { return a.t - b.t; });
-  var atEnd = !!L.quiz_at_end, member = !L.class_only, home = L.home || L.account;
+  var atEnd = !!L.quiz_at_end;
   var answers = {}, signedIn = false, consent = false, asking = null, skipped = {}, player = null, captions = null, duration = 0, lastSave = 0;
   var capOn = pref(CAPKEY) === "1", pos = 0;
 
@@ -24,11 +23,8 @@
     for (var k in attrs || {}) { if (attrs[k] == null) continue; if (k === "class") e.className = attrs[k]; else e.setAttribute(k, attrs[k]); }
     if (text !== undefined) e.textContent = text; return e;
   }
-  function accountUrl(hash) {      // a class student comes back to the class page, where the class is joined
-    var back = L.class_only ? new URL(home, location.href).pathname : location.pathname;
-    return L.account + "?next=" + encodeURIComponent(back) + (hash || "");
-  }
-  function canAnswer() { return !!(MK && MK.configured && signedIn && consent && member); }
+  function accountUrl(hash) { return L.account + "?next=" + encodeURIComponent(location.pathname) + (hash || ""); }
+  function canAnswer() { return !!(MK && MK.configured && signedIn && consent); }
   function nextOpen() { for (var i = 0; i < cues.length; i++) { var a = answers[cues[i].id]; if (!(a && a.closed)) return cues[i]; } return null; }
   function localPos(v) {
     try { var a = JSON.parse(localStorage.getItem(LOCAL) || "{}"); if (v === undefined) return a[L.id] || 0; a[L.id] = v; localStorage.setItem(LOCAL, JSON.stringify(a)); } catch (e) { return 0; }
@@ -39,17 +35,14 @@
     if (!who) return;
     who.innerHTML = "";
     if (!MK || !MK.configured) { who.appendChild(el("span", { class: "note" }, "Free accounts open soon. The video and chapters are open to everyone.")); return; }
-    if (signedIn && consent && !member) {
-      who.appendChild(el("span", { class: "note" }, "One step left: join your class, so that your answers are recorded."));
-      who.appendChild(el("a", { class: "btn solid", href: home }, "Join your class"));
-    } else if (signedIn && consent) {
+    if (signedIn && consent) {
       who.appendChild(el("span", { class: "note" }, "Signed in: your answers count towards the certificate."));
-      var a = el("a", { href: home }, "Your progress"); who.appendChild(a);
+      var a = el("a", { href: L.account }, "Your progress"); who.appendChild(a);
     } else if (signedIn) {
       who.appendChild(el("span", { class: "note" }, "One step left: accept the privacy notice to save your answers."));
       who.appendChild(el("a", { class: "btn line", href: accountUrl() }, "Finish your account"));
     } else {
-      who.appendChild(el("span", { class: "note" }, L.class_only ? "Sign in and join your class to take the quiz and earn the certificate." : "Answer the questions with a free account, and earn the certificate."));
+      who.appendChild(el("span", { class: "note" }, "Answer the questions with a free account, and earn the certificate."));
       who.appendChild(el("a", { class: "btn solid", href: accountUrl("#signup") }, "Create a free account"));
       who.appendChild(el("a", { class: "btn line", href: accountUrl("#signin") }, "Sign in"));
     }
@@ -59,8 +52,7 @@
     return MK.ready.then(function (st) {
       signedIn = !!st.user;
       if (!signedIn) { showWho(); return; }
-      return Promise.all([MK.learner(), MK.answers(cues.map(function (c) { return c.id; })), MK.progress(L.id), L.class_only ? MK.myClass(L.course) : null]).then(function (r) {
-        if (L.class_only) member = !!r[3];
+      return Promise.all([MK.learner(), MK.answers(cues.map(function (c) { return c.id; })), MK.progress(L.id)]).then(function (r) {
         consent = !!(r[0] && r[0].consent_at); answers = r[1] || {};
         if (r[2] && r[2].pos) pos = r[2].pos;
         showWho(); markChapters(pos);
@@ -160,8 +152,7 @@
     if (resume && player) player.play();
   }
   function invite() {
-    return signedIn && consent ? el("a", { class: "btn solid", href: home }, "Join your class")
-      : el("a", { class: "btn solid", href: accountUrl(signedIn ? "" : "#signup") }, signedIn ? "Finish your account" : "Create a free account");
+    return el("a", { class: "btn solid", href: accountUrl(signedIn ? "" : "#signup") }, signedIn ? "Finish your account" : "Create a free account");
   }
   function startQuiz() { if (player) player.pause(); showEnd(); var c = nextOpen(); if (c && canAnswer()) ask(c, true); }
   function ask(c, fromEnd) {
@@ -197,7 +188,7 @@
       // the question is shown; answering needs the free account
       form.querySelectorAll("input").forEach(function (x) { x.disabled = true; });
       fb.textContent = (MK && MK.configured)
-        ? (signedIn && consent ? "Join your class first, so that your answer is recorded." : signedIn ? "Accept the privacy notice in your account to answer and keep your score." : "Answer this question with a free account. Your answers count towards the certificate.")
+        ? (signedIn ? "Accept the privacy notice in your account to answer and keep your score." : "Answer this question with a free account. Your answers count towards the certificate.")
         : "Questions open with the free accounts. For now, think of your answer and carry on.";
       if (MK && MK.configured) act.appendChild(invite());
       var skip = el("button", { type: "button", class: "btn line" }, "Skip for now");
@@ -259,13 +250,13 @@
       list.appendChild(li);
     });
     if (!canAnswer()) {
-      h.textContent = L.class_only ? "The quiz counts once you have signed in and joined your class." : "End of the lecture. With a free account your answers are saved and count towards the certificate.";
+      h.textContent = "End of the lecture. With a free account your answers are saved and count towards the certificate.";
       if (MK && MK.configured) act.appendChild(invite());
     } else if (open) {
       h.textContent = open + (open === 1 ? " question is" : " questions are") + " still open. Answer " + (open === 1 ? "it" : "them") + " to finish the lecture.";
     } else if (right >= L.pass_min) {
       h.textContent = "Lecture passed: " + right + " of " + cues.length + " right.";
-      act.appendChild(el("a", { class: "btn " + (L.class_only && !L.next ? "solid" : "line"), href: home }, L.class_only && !L.next ? "Your progress and certificate" : "Your progress"));
+      act.appendChild(el("a", { class: "btn line", href: L.account }, L.next ? "Your progress" : "Your progress and certificate"));
     } else {
       h.textContent = right + " of " + cues.length + " right: " + L.pass_min + " are needed to pass. Watch it again and retake the questions.";
       var rt = el("button", { type: "button", class: "btn solid" }, "Retake the questions");

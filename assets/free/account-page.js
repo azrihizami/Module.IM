@@ -14,8 +14,6 @@
   }
   var next = (new URLSearchParams(location.search).get("next") || "").replace(/[^\w\/.\-]/g, "");
   if (next && next.charAt(0) !== "/") next = "";
-  var fromClass = /\/induction-motor-trainer\/induction\//.test(next);
-  if (fromClass) { $("#acc-from").hidden = false; $("#acc-next a").textContent = "Continue to your class page"; }
   var back = location.origin + location.pathname + (next ? "?next=" + encodeURIComponent(next) : "");
   var email = "";
 
