@@ -1,7 +1,6 @@
 /* Motoreka free lecture page: the video with its quiz stops, chapters and captions.
    Reads window.FREE_LEC (written by web/build_free_account.py from mfg_content.py, without the answers).
    Signed in: answers are graded by the server (MK.submit), progress is saved to the account.
-   quiz_at_end: the video runs without stops and the questions come one after another when it ends (MTM-02 Induction).
    Not signed in: the video plays; at each stop the question is shown with an invitation to the free account. */
 (function () {
   "use strict";
@@ -12,7 +11,6 @@
   var box = root.querySelector(".lvid"), bar = root.querySelector(".lbar"), cap = root.querySelector(".lcap"),
       chap = root.querySelector(".lchap"), end = root.querySelector(".lend"), who = root.querySelector(".fwho");
   var cues = L.cues.slice().sort(function (a, b) { return a.t - b.t; });
-  var atEnd = !!L.quiz_at_end;
   var answers = {}, signedIn = false, consent = false, asking = null, skipped = {}, player = null, captions = null, duration = 0, lastSave = 0;
   var capOn = pref(CAPKEY) === "1", pos = 0;
 
@@ -23,9 +21,7 @@
     for (var k in attrs || {}) { if (attrs[k] == null) continue; if (k === "class") e.className = attrs[k]; else e.setAttribute(k, attrs[k]); }
     if (text !== undefined) e.textContent = text; return e;
   }
-  function accountUrl(hash) { return L.account + "?next=" + encodeURIComponent(location.pathname) + (hash || ""); }
-  function canAnswer() { return !!(MK && MK.configured && signedIn && consent); }
-  function nextOpen() { for (var i = 0; i < cues.length; i++) { var a = answers[cues[i].id]; if (!(a && a.closed)) return cues[i]; } return null; }
+  function accountUrl(hash) { return L.account + "?course=" + L.course + "&next=" + encodeURIComponent(location.pathname) + (hash || ""); }
   function localPos(v) {
     try { var a = JSON.parse(localStorage.getItem(LOCAL) || "{}"); if (v === undefined) return a[L.id] || 0; a[L.id] = v; localStorage.setItem(LOCAL, JSON.stringify(a)); } catch (e) { return 0; }
   }
@@ -37,7 +33,7 @@
     if (!MK || !MK.configured) { who.appendChild(el("span", { class: "note" }, "Free accounts open soon. The video and chapters are open to everyone.")); return; }
     if (signedIn && consent) {
       who.appendChild(el("span", { class: "note" }, "Signed in: your answers count towards the certificate."));
-      var a = el("a", { href: L.account }, "Your progress"); who.appendChild(a);
+      var a = el("a", { href: L.account + "?course=" + L.course }, "Your progress"); who.appendChild(a);
     } else if (signedIn) {
       who.appendChild(el("span", { class: "note" }, "One step left: accept the privacy notice to save your answers."));
       who.appendChild(el("a", { class: "btn line", href: accountUrl() }, "Finish your account"));
@@ -132,7 +128,7 @@
   function onTime(s) {
     pos = s; save(false); markChapters(s);
     if (captions && capOn) { var line = ""; for (var i = 0; i < captions.length; i++) if (s >= captions[i].s && s < captions[i].e) { line = captions[i].text; break; } if (cap.textContent !== line) cap.textContent = line; }
-    if (asking || atEnd) return;
+    if (asking) return;
     for (var k = 0; k < cues.length; k++) {
       var c = cues[k], a = answers[c.id];
       if (!(a && a.closed) && !skipped[c.id] && s >= c.t && s < c.t + WINDOW) { ask(c, false); return; }
@@ -151,10 +147,6 @@
     if (lastFocus && lastFocus.focus && document.contains(lastFocus)) lastFocus.focus();
     if (resume && player) player.play();
   }
-  function invite() {
-    return el("a", { class: "btn solid", href: accountUrl(signedIn ? "" : "#signup") }, signedIn ? "Finish your account" : "Create a free account");
-  }
-  function startQuiz() { if (player) player.pause(); showEnd(); var c = nextOpen(); if (c && canAnswer()) ask(c, true); }
   function ask(c, fromEnd) {
     asking = c; if (player) player.pause(); lastFocus = document.activeElement;
     var n = cues.indexOf(c) + 1, a = answers[c.id];
@@ -170,12 +162,11 @@
     fs.appendChild(why); fs.appendChild(fb); fs.appendChild(act); form.appendChild(fs); dlg.appendChild(form); overlay.appendChild(dlg);
 
     function cont(label) {
-      var more = atEnd && fromEnd && nextOpen();
-      var b = el("button", { type: "button", class: "btn solid" }, label || (more ? "Next question" : atEnd ? "See your result" : fromEnd ? "Back to the results" : "Continue the lecture"));
-      b.addEventListener("click", function () { close(!fromEnd); if (more) { ask(more, true); return; } if (fromEnd) showEnd(); }); return b;
+      var b = el("button", { type: "button", class: "btn solid" }, label || (fromEnd ? "Back to the results" : "Continue the lecture"));
+      b.addEventListener("click", function () { close(!fromEnd); if (fromEnd) showEnd(); }); return b;
     }
     function replay() {
-      var b = el("button", { type: "button", class: "btn line" }, atEnd ? "Watch that part again" : "Replay the chapter");
+      var b = el("button", { type: "button", class: "btn line" }, "Replay the chapter");
       b.addEventListener("click", function () { close(false); hideEnd(); player.seek(c.back || 0); player.play(); }); return b;
     }
     function reveal(r) {
@@ -184,13 +175,13 @@
       why.textContent = r.why || ""; why.hidden = !r.why; fs.classList.add(r.ok ? "right" : "wrong");
     }
 
-    if (!canAnswer()) {
+    if (!signedIn || !consent || !MK || !MK.configured) {
       // the question is shown; answering needs the free account
       form.querySelectorAll("input").forEach(function (x) { x.disabled = true; });
       fb.textContent = (MK && MK.configured)
         ? (signedIn ? "Accept the privacy notice in your account to answer and keep your score." : "Answer this question with a free account. Your answers count towards the certificate.")
         : "Questions open with the free accounts. For now, think of your answer and carry on.";
-      if (MK && MK.configured) act.appendChild(invite());
+      if (MK && MK.configured) act.appendChild(el("a", { class: "btn solid", href: accountUrl(signedIn ? "" : "#signup") }, signedIn ? "Finish your account" : "Create a free account"));
       var skip = el("button", { type: "button", class: "btn line" }, "Skip for now");
       skip.addEventListener("click", function () { skipped[c.id] = true; close(!fromEnd); if (fromEnd) showEnd(); });
       act.appendChild(skip);
@@ -201,8 +192,6 @@
     } else {
       var check = el("button", { type: "submit", class: "btn solid" }, "Check");
       act.appendChild(check);
-      var later = null;
-      if (atEnd) { later = el("button", { type: "button", class: "btn line" }, "Close the quiz"); later.addEventListener("click", function () { close(false); showEnd(); }); act.appendChild(later); }
       if (a && a.tries === 1) fb.textContent = "Second try: the first answer was not right.";
       if (a && a.tries === 1 && a.last_choice != null) { var w = form.querySelectorAll("input")[a.last_choice]; if (w) { w.disabled = true; w.parentNode.classList.add("tried"); } }
       form.addEventListener("submit", function (e) {
@@ -217,7 +206,7 @@
           else if (!r.closed) {
             s.checked = false; s.disabled = true; s.parentNode.classList.add("tried");
             fb.textContent = "Not quite. You have one more try. Replay the chapter first if you like.";
-            check.disabled = false; act.appendChild(replay()); act.appendChild(check); if (later) act.appendChild(later);
+            check.disabled = false; act.appendChild(replay()); act.appendChild(check);
           } else { reveal(r); fb.textContent = "Not this time. The right answer is marked."; act.appendChild(cont()); }
           var b = act.querySelector(".btn.solid"); if (b) b.focus();
         }).catch(function (e2) { check.disabled = false; fb.textContent = (MK.err(e2) || "It did not save.") + " Try again."; });
@@ -249,14 +238,14 @@
       if (st === "open") { var b = el("button", { type: "button", class: "btn line" }, "Answer"); b.addEventListener("click", function () { ask(c, true); }); li.appendChild(b); }
       list.appendChild(li);
     });
-    if (!canAnswer()) {
+    if (!signedIn || !consent) {
       h.textContent = "End of the lecture. With a free account your answers are saved and count towards the certificate.";
-      if (MK && MK.configured) act.appendChild(invite());
+      if (MK && MK.configured) act.appendChild(el("a", { class: "btn solid", href: accountUrl(signedIn ? "" : "#signup") }, signedIn ? "Finish your account" : "Create a free account"));
     } else if (open) {
       h.textContent = open + (open === 1 ? " question is" : " questions are") + " still open. Answer " + (open === 1 ? "it" : "them") + " to finish the lecture.";
     } else if (right >= L.pass_min) {
       h.textContent = "Lecture passed: " + right + " of " + cues.length + " right.";
-      act.appendChild(el("a", { class: "btn line", href: L.account }, L.next ? "Your progress" : "Your progress and certificate"));
+      act.appendChild(el("a", { class: "btn line", href: L.account + "?course=" + L.course }, "Your progress"));
     } else {
       h.textContent = right + " of " + cues.length + " right: " + L.pass_min + " are needed to pass. Watch it again and retake the questions.";
       var rt = el("button", { type: "button", class: "btn solid" }, "Retake the questions");
@@ -270,7 +259,7 @@
     if (L.next) act.appendChild(el("a", { class: "btn line", href: L.next.href }, "Next: " + L.next.title));
     h.setAttribute("tabindex", "-1"); if (!asking) h.focus();
   }
-  function onEnded() { pos = duration || pos; save(true, true); if (atEnd) startQuiz(); else showEnd(); }
+  function onEnded() { pos = duration || pos; save(true, true); showEnd(); }
 
   // ---------- start
   var ph = box.querySelector(".lvid-ph"); if (ph) ph.remove();
@@ -281,10 +270,6 @@
     bar.insertBefore(cbtn, bar.firstChild);
     fetch(L.captions).then(function (r) { if (!r.ok) throw 0; return r.text(); }).then(function (t) { captions = parseVTT(t); })
       .catch(function () { cbtn.disabled = true; });
-  }
-  if (atEnd) {
-    var qbtn = el("button", { type: "button", class: "btn line sm" }, "Go to the quiz");
-    qbtn.addEventListener("click", startQuiz); bar.appendChild(qbtn);
   }
   pos = localPos() || 0;
   load().then(function () {
