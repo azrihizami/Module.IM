@@ -105,6 +105,8 @@
       return sb.from("progress").upsert(row, { onConflict: "user_id,lecture_id" }).then(function () {}, function () {});
     },
     course: function (id) { return rpc("my_course", { p_course: id }); },
+    feedback: function (id) { return rpc("my_feedback", { p_course: id }); },
+    saveFeedback: function (id, data) { return rpc("save_feedback", { p_course: id, p_data: data }); },
     claim: function (id) { return rpc("claim_certificate", { p_course: id }); },
     check: function (code) { return rpc("check_certificate", { p_code: code }); }
   };

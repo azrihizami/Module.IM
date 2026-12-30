@@ -23,8 +23,24 @@
         "&organizationName=" + encodeURIComponent("Motoreka (UMPSA)") + "&issueYear=" + d.getFullYear() + "&issueMonth=" + (d.getMonth() + 1) +
         "&certUrl=" + encodeURIComponent(url) + "&certId=" + encodeURIComponent(r.code);
       $("#cert-li").href = li;
-      out.hidden = false; form.hidden = true;
+      out.hidden = false; form.hidden = true; owner(r);
     }).catch(function (e) { none.hidden = false; none.textContent = MK.err(e); form.hidden = false; });
+  }
+  // the learner who earned it: congratulate, and ask for a rating (taps, saved at once). Everyone else sees only the certificate.
+  function owner(r) {
+    MK.ready.then(function (st) {
+      if (!st.user) return;
+      (window.CERT_COURSES || []).forEach(function (id) {
+        MK.course(id).then(function (d) {
+          if (!d.certificate || d.certificate.code !== r.code) return;
+          var h = document.querySelector(".pagehead h1"), p = document.querySelector(".pagehead .lede");
+          document.querySelector(".pagehead .label").textContent = "Your certificate";
+          h.textContent = "Congratulations, " + r.name + "!";
+          p.textContent = "You passed all " + d.course.lectures_total + " lectures of " + r.course + ". Save your certificate, or add it to LinkedIn.";
+          return MK.feedback(id).then(function (f) { MKFeedback.mount($("#cf-form"), { course: id, saved: f }); $("#cf-card").hidden = false; });
+        }).catch(function () {});      // no feedback card if the server cannot take one
+      });
+    });
   }
   form.addEventListener("submit", function (e) {
     e.preventDefault();
