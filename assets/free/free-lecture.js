@@ -11,7 +11,7 @@
   var box = root.querySelector(".lvid"), bar = root.querySelector(".lbar"), cap = root.querySelector(".lcap"),
       chap = root.querySelector(".lchap"), end = root.querySelector(".lend"), who = root.querySelector(".fwho");
   var cues = L.cues.slice().sort(function (a, b) { return a.t - b.t; });
-  var answers = {}, signedIn = false, consent = false, asking = null, skipped = {}, player = null, captions = null, duration = 0, lastSave = 0;
+  var answers = {}, name = "", signedIn = false, consent = false, asking = null, skipped = {}, player = null, captions = null, duration = 0, lastSave = 0;
   var capOn = pref(CAPKEY) === "1", pos = 0;
 
   function pref(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
@@ -49,7 +49,7 @@
       signedIn = !!st.user;
       if (!signedIn) { showWho(); return; }
       return Promise.all([MK.learner(), MK.answers(cues.map(function (c) { return c.id; })), MK.progress(L.id)]).then(function (r) {
-        consent = !!(r[0] && r[0].consent_at); answers = r[1] || {};
+        consent = !!(r[0] && r[0].consent_at); name = (r[0] && r[0].name) || ""; answers = r[1] || {};
         if (r[2] && r[2].pos) pos = r[2].pos;
         showWho(); markChapters(pos);
       }).catch(function () { showWho(); });
@@ -246,6 +246,7 @@
     } else if (right >= L.pass_min) {
       h.textContent = "Lecture passed: " + right + " of " + cues.length + " right.";
       act.appendChild(el("a", { class: "btn line", href: L.account + "?course=" + L.course }, "Your progress"));
+      finished(h, act);
     } else {
       h.textContent = right + " of " + cues.length + " right: " + L.pass_min + " are needed to pass. Watch it again and retake the questions.";
       var rt = el("button", { type: "button", class: "btn solid" }, "Retake the questions");
@@ -258,6 +259,22 @@
     }
     if (L.next) act.appendChild(el("a", { class: "btn line", href: L.next.href }, "Next: " + L.next.title));
     h.setAttribute("tabindex", "-1"); if (!asking) h.focus();
+  }
+  // every lecture of the course passed: congratulate, and give the certificate here
+  function finished(h, act) {
+    MK.course(L.course).then(function (d) {
+      var ls = d.lectures || [], total = (d.course && d.course.lectures_total) || ls.length;
+      if (!ls.length || ls.filter(function (l) { return l.passed; }).length < total || !act.isConnected || end.hidden || act.querySelector(".lcert")) return;
+      h.textContent = "Congratulations" + (name ? ", " + name : "") + "! You passed all " + total + " lectures.";
+      var box = el("div", { class: "lcert" }), p = el("p", {}), b = el("button", { type: "button", class: "btn copper" }, d.certificate ? "View your certificate" : "Get your certificate");
+      if (!d.certificate) { p.appendChild(document.createTextNode("Your certificate will say ")); p.appendChild(el("b", {}, name)); p.appendChild(document.createTextNode(". ")); p.appendChild(el("a", { href: L.account + "?course=" + L.course }, "Change the name first")); box.appendChild(p); }
+      b.addEventListener("click", function () {
+        b.disabled = true;
+        (d.certificate ? Promise.resolve(d.certificate) : MK.claim(L.course)).then(function (r) { location.href = L.certificate + "?c=" + r.code; })
+          .catch(function (e) { b.disabled = false; h.textContent = MK.err(e); });
+      });
+      box.appendChild(b); act.insertBefore(box, act.firstChild);
+    }).catch(function () {});      // "Your progress" still leads to the certificate
   }
   function onEnded() { pos = duration || pos; save(true, true); showEnd(); }
 

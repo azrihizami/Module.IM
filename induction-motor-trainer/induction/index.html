@@ -89,11 +89,23 @@
 @media print{
   @page{size:A4 landscape;margin:0}
   html,body{background:#fff!important;margin:0!important;padding:0!important}
-  body>*:not(main),main>*:not(.section),.cert-actions,#cert-find,#cert-none{display:none!important}
+  body>*:not(main),main>*:not(.section),.cert-actions,#cert-find,#cert-none,#cf-card{display:none!important}
   main .section{padding:0!important;margin:0!important;border:0!important;background:#fff!important}
   main .section>.wrap{padding:0!important;margin:0!important;max-width:none!important;width:auto!important}
   .cert{width:297mm;height:209mm;max-width:none;margin:0;border:0;border-radius:0;aspect-ratio:auto;break-inside:avoid;page-break-inside:avoid}
 }
+/* feedback */
+.cf-card{max-width:680px;margin:28px auto 0}.cf-card h2{font-size:1.35rem}
+.cf,.cf-more{display:grid;gap:20px}.cf fieldset{border:0;margin:0;padding:0;min-width:0}.cf legend{font-weight:600;padding:0;margin-bottom:8px}
+.cf-stars{display:flex;align-items:center;flex-wrap:wrap}.cf-stars label{cursor:pointer;width:52px;height:52px;display:grid;place-items:center;font-size:2.6rem;line-height:1;color:#B9C3C9;border-radius:var(--r)}
+.cf-stars label.on{color:var(--copper)}.cf-word{margin-left:10px;font-weight:600}
+.cf input[type=radio],.cf input[type=checkbox]{position:absolute;opacity:0;width:1px;height:1px}
+.cf label:has(input:focus-visible){outline:2px solid var(--steel);outline-offset:2px}
+.cf-chips{display:flex;flex-wrap:wrap;gap:8px}.cf-chips label{cursor:pointer;padding:11px 15px;border:1px solid var(--line-strong);border-radius:999px;background:var(--bg);font-size:.95rem}
+.cf-chips label:has(input:checked){background:var(--navy);border-color:var(--navy);color:var(--paper)}
+.cf-text{display:grid;gap:6px;font-weight:600}.cf textarea,.cf input[type=text]{font:inherit;font-weight:400;width:100%;padding:10px 11px;border:1px solid var(--line-strong);border-radius:3px;background:var(--bg);color:var(--ink)}
+.cf-more .btn{justify-self:start}.fa-card .cf-st{margin:0;min-height:1.4em;font-weight:600}.cf-st.err{color:#7A3A17}.fa-card .cf-note{font-size:.86rem;color:var(--ink-2)}
+.cf-done:focus{outline:none}.lcert{flex:1 1 100%;display:grid;gap:10px;justify-items:start}.lcert p{margin:0}
 /* privacy */
 .fa-prose{max-width:75ch}.fa-prose h2{font-size:1.25rem;margin:28px 0 8px}.fa-prose ul{padding-left:20px;display:grid;gap:6px}
 </style><script defer src="https://cloud.umami.is/script.js" data-website-id="2908d861-c75c-431c-811b-f1da4046d6da" data-domains="motoreka.my"></script><script>(function(){var s="";try{s=new URLSearchParams(location.search).get("src")||"";if(s)sessionStorage.setItem("mk-src",s);else s=sessionStorage.getItem("mk-src")||"";}catch(e){}window.mkSrc=function(){return s;};window.mkTrack=function(n,d){d=d||{};d.src=s||"direct";var t=0;(function f(){if(window.umami&&umami.track){try{umami.track(n,d);}catch(e){}}else if(t++<20)setTimeout(f,250);})();};})();</script></head>
